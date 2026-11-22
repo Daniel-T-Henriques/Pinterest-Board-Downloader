@@ -11,10 +11,13 @@ from tkinter import filedialog, messagebox, ttk
 
 def _gallery_dl_cmd() -> list[str] | None:
     """
-    Retorna o comando para executar o gallery-dl de forma confiável no Windows:
+    Retorna o comando para executar o gallery-dl:
+    - Se estiver empacotado (frozen), usa o próprio executável com flag interna
     - Prefere o executável `gallery-dl` se estiver no PATH
     - Caso contrário, usa `python -m gallery_dl` se o módulo estiver instalado
     """
+    if getattr(sys, "frozen", False):
+        return [sys.executable, "--gallery-dl-internal"]
     if shutil.which("gallery-dl"):
         return ["gallery-dl"]
     if find_spec("gallery_dl") is not None:
@@ -23,14 +26,18 @@ def _gallery_dl_cmd() -> list[str] | None:
 
 
 def _is_gallery_dl_available() -> bool:
+    if getattr(sys, "frozen", False):
+        return True
     return _gallery_dl_cmd() is not None
 
 
 def _ensure_gallery_dl_installed(log_queue: "queue.Queue[str]") -> bool:
     """
-    Tenta instalar gallery-dl via pip no Python atual.
+    Tenta instalar gallery-dl via pip no Python atual (caso rodando em modo script).
     Retorna True se instalado/disponível após tentativa.
     """
+    if getattr(sys, "frozen", False):
+        return True
     if _is_gallery_dl_available():
         return True
 
@@ -95,6 +102,10 @@ def _download_with_gallery_dl(url: str, output_dir: str, log_queue: "queue.Queue
 
     log_queue.put(f"$ {' '.join(cmd)}\n")
 
+    popen_kwargs = {}
+    if sys.platform == "win32":
+        popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+
     try:
         proc = subprocess.Popen(
             cmd,
@@ -102,6 +113,7 @@ def _download_with_gallery_dl(url: str, output_dir: str, log_queue: "queue.Queue
             stderr=subprocess.STDOUT,
             text=True,
             bufsize=1,
+            **popen_kwargs,
         )
     except FileNotFoundError:
         log_queue.put(
@@ -127,7 +139,10 @@ class App(tk.Tk):
         self.worker_thread: threading.Thread | None = None
 
         self.url_var = tk.StringVar()
-        self.dir_var = tk.StringVar(value=os.path.abspath(os.getcwd()))
+        default_dir = os.path.join(os.path.expanduser("~"), "Downloads")
+        if not os.path.isdir(default_dir):
+            default_dir = os.path.abspath(os.getcwd())
+        self.dir_var = tk.StringVar(value=default_dir)
 
         self._build_ui()
         self._poll_logs()
@@ -248,4 +263,12 @@ class App(tk.Tk):
 
 
 if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--gallery-dl-internal":
+        try:
+            import gallery_dl
+            sys.argv = ["gallery-dl"] + sys.argv[2:]
+            sys.exit(gallery_dl.main())
+        except Exception as exc:
+            print(f"Erro ao executar gallery-dl embutido: {exc}", file=sys.stderr)
+            sys.exit(1)
     App().mainloop()

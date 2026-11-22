@@ -27,31 +27,54 @@ python app.py
 
 4) Cole o link do Pinterest (ex.: um board) e escolha a pasta de destino.
 
-## Gerar executável (Windows / Linux / macOS)
+## Como exportar para PC (Windows) e Mac (macOS)
 
-Você precisa gerar o executável **no próprio sistema operacional** (não é “cross-compile” na prática).
+### Opção 1: Compilação automática na nuvem (GitHub Actions) — Recomendado
+O repositório já possui um workflow configurado para compilar automaticamente tanto a versão Windows (`.exe`) quanto a versão Mac (`.zip` com `.app`):
 
-1) Instale o PyInstaller:
+1. Envie suas alterações para o GitHub (`git push`).
+2. Acesse a aba **Actions** no seu repositório no GitHub.
+3. Selecione o workflow **Build Executables (PC & Mac)** e clique em **Run workflow**.
+4. Ao finalizar, baixe os arquivos prontos na seção **Artifacts**:
+   - `PinterestDownloader-Windows`: executável `.exe` pronto para Windows.
+   - `PinterestDownloader-macOS`: pacote `.zip` contendo o app para Mac.
 
-```bash
-python -m pip install -U pyinstaller
-```
+---
 
-2) Gere o executável:
+### Opção 2: Compilação local
 
-```bash
-python build.py
-```
+#### No Windows (PC):
+1. Instale o PyInstaller:
+   ```bash
+   python -m pip install -U pyinstaller
+   ```
+2. Execute o script de build:
+   ```bash
+   python build.py
+   ```
+3. O executável autônomo será gerado em:
+   - `dist/PinterestDownloader.exe`
 
-Saída:
-- Windows: `dist/PinterestDownloader.exe`
-- Linux/macOS: `dist/PinterestDownloader`
+#### No Mac (macOS):
+1. No terminal do Mac, instale dependências e PyInstaller:
+   ```bash
+   pip3 install -r requirements.txt
+   pip3 install -U pyinstaller
+   ```
+2. Execute:
+   ```bash
+   python3 build.py
+   ```
+3. A aplicação e o arquivo compactado serão gerados em:
+   - `dist/PinterestDownloader.app`
+   - `dist/PinterestDownloader-macOS.zip`
+
+> [!NOTE]
+> No macOS, ao abrir pela primeira vez um app não assinado pela Apple Store, pode ser necessário clicar com o botão direito nele e selecionar **Abrir** (ou liberar em *Ajustes do Sistema > Privacidade e Segurança*).
 
 ## Observações importantes
 
-- Se o board for privado, o Pinterest pode exigir login. O `gallery-dl` suporta autenticação via cookies (veja a documentação do `gallery-dl`).
-- O Pinterest muda com frequência; se parar de funcionar, normalmente é o `gallery-dl` que precisa ser atualizado:
+- O executável gerado já embute o `gallery-dl` internamente, dispensando a instalação do Python na máquina do usuário final.
+- Se o board for privado, o Pinterest pode exigir login. O `gallery-dl` suporta autenticação via cookies (veja a documentação oficial do `gallery-dl`).
+- O Pinterest atualiza sua estrutura com frequência. Se downloads falharem no futuro, basta atualizar a dependência do `gallery-dl` e gerar um novo build.
 
-```bash
-python -m pip install -U gallery-dl
-```
